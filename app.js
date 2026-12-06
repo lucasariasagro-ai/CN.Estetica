@@ -9,13 +9,14 @@ const DEFAULT_SERVICES = [
   ['Masaje descontracturante', 60], ['Masaje relajante', 60], ['Depilación', 30],
   ['Perfilado de cejas', 30], ['Lifting de pestañas', 60], ['Radiofrecuencia', 45], ['Tratamiento corporal', 60]
 ];
-const empty = () => ({ clients: [], turnos: [], avisos: [], servicios: null, fired: {} });
+const empty = () => ({ clients: [], turnos: [], avisos: [], servicios: null, compras: [], fired: {} });
 const seed = () => DEFAULT_SERVICES.map(([nombre, duracion], i) => ({ id: 's' + i + Date.now().toString(36), nombre, duracion, precio: '', color: COLORS[i % COLORS.length] }));
 let S = (() => {
   try { return Object.assign(empty(), JSON.parse(localStorage.getItem(KEY))); }
   catch { return empty(); }
 })();
 if (!Array.isArray(S.servicios)) S.servicios = seed();
+if (!Array.isArray(S.compras)) S.compras = [];
 const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch { toast('No se pudo guardar los datos'); }
@@ -42,7 +43,8 @@ const IC = {
   cake: '<rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M4 15c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1 4 0M12 11V8M12 6.2c-.8-1-.8-1.7 0-2.7.8 1 .8 1.7 0 2.7"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
   money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.4-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  box: '<path d="M3.5 8L12 4l8.5 4v8L12 20l-8.5-4zM3.5 8L12 12l8.5-4M12 12v8"/>'
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
@@ -88,8 +90,8 @@ function waUrl(tel, msg) {
 }
 
 /* ───────── Estado de vista ───────── */
-const TABS = [['hoy', 'Hoy', 'today'], ['agenda', 'Agenda', 'calendar'], ['clientas', 'Clientas', 'users'], ['avisos', 'Avisos', 'bell'], ['servicios', 'Servicios', 'leaf']];
-let view = { tab: 'hoy', fichaId: null, q: '', ag: { mode: window.innerWidth >= 800 ? 'semana' : 'dia', date: todayStr() } };
+const TABS = [['hoy', 'Hoy', 'today'], ['agenda', 'Agenda', 'calendar'], ['clientas', 'Clientas', 'users'], ['avisos', 'Avisos', 'bell'], ['compras', 'Compras', 'box'], ['servicios', 'Servicios', 'leaf']];
+let view = { tab: 'hoy', fichaId: null, q: '', cm: todayStr().slice(0, 7), ag: { mode: window.innerWidth >= 800 ? 'semana' : 'dia', date: todayStr() } };
 function go(v) { view = { ...view, ...v }; render(); window.scrollTo(0, 0); }
 
 /* ───────── Render ───────── */
@@ -104,6 +106,7 @@ function render() {
     v.innerHTML = `<input id="q" type="search" placeholder="Buscar clienta…" value="${esc(view.q)}"><div id="list"></div>`;
     listHTML();
   } else if (view.tab === 'avisos') v.innerHTML = avisosHTML();
+  else if (view.tab === 'compras') v.innerHTML = comprasHTML();
   else v.innerHTML = serviciosHTML();
   document.querySelector('main').style.maxWidth = (view.tab === 'agenda' || view.tab === 'hoy') ? '1180px' : '';
   const due = S.avisos.filter(a => a.estado === 'pendiente' && a.fecha <= todayStr()).length;
@@ -136,6 +139,7 @@ function hoyHTML() {
   const mesTurnos = S.turnos.filter(t => t.fecha.startsWith(ym) && t.estado !== 'cancelado').length;
   const ingresos = S.clients.flatMap(c => c.tratamientos || []).filter(t => t.fecha.startsWith(ym)).reduce((s, t) => s + (Number(t.precio) || 0), 0);
   const nuevas = S.clients.filter(c => (c.alta || '').startsWith(ym)).length;
+  const gastos = S.compras.filter(c => c.fecha.startsWith(ym)).reduce((s, c) => s + (Number(c.total) || 0), 0);
   const cumples = [];
   for (let i = 0; i <= 7; i++) {
     const d = addDays(td, i);
@@ -150,6 +154,7 @@ function hoyHTML() {
     <div class="stat"><small>Turnos del mes</small><b>${mesTurnos}</b></div>
     <div class="stat"><small>Ingresos del mes</small><b>${fmtMoney(ingresos)}</b></div>
     <div class="stat"><small>Clientas nuevas</small><b>${nuevas}</b></div>
+    <div class="stat"><small>Compras del mes</small><b>${fmtMoney(gastos)}</b></div>
   </div>
   <div class="cols">
     <div>
@@ -252,6 +257,50 @@ function avisosHTML() {
   return `<h2 class="sec">Avisos de nuevo turno</h2>
     ${pend.length ? `<div class="grid">${pend.map(avisoCard).join('')}</div>` : '<p class="empty">No hay avisos pendientes.<br>Se crean al cargar un tratamiento.</p>'}
     ${hechos.length ? `<h2 class="sec">Realizados</h2><div class="grid">${hechos.map(avisoCard).join('')}</div>` : ''}`;
+}
+
+/* ── Compras de productos ── */
+function comprasHTML() {
+  const ym = view.cm;
+  const mes = S.compras.filter(c => c.fecha.startsWith(ym)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const total = mes.reduce((s, c) => s + (Number(c.total) || 0), 0);
+  const label = parse(ym + '-01').toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+  const map = {};
+  S.compras.forEach(c => { const k = c.producto.trim().toLowerCase(); (map[k] = map[k] || []).push(c); });
+  const prods = Object.values(map).map(l => l.sort((a, b) => b.fecha.localeCompare(a.fecha)))
+    .sort((a, b) => a[0].producto.localeCompare(b[0].producto));
+  const card = c => `
+    <div class="card click" data-act="edit-compra" data-id="${c.id}">
+      <div class="avatar">${icon('box')}</div>
+      <div class="info"><b>${esc(c.producto)}</b>
+        <span>${Number(c.cantidad)} × ${fmtMoney(c.unit)} · ${fmtDate(c.fecha)}${c.proveedor ? ' · ' + esc(c.proveedor) : ''}</span>
+        ${c.notas ? `<em>${esc(c.notas)}</em>` : ''}
+      </div>
+      <b style="font-family:var(--serif);font-size:21px;font-weight:500;color:var(--bronze)">${fmtMoney(c.total)}</b>
+      <div class="acts"><button data-act="del-compra" data-id="${c.id}" aria-label="Eliminar">${icon('trash')}</button></div>
+    </div>`;
+  const precio = l => {
+    const a = l[0], b = l[1];
+    let v = '';
+    if (b && Number(b.unit) > 0) {
+      const p = (a.unit - b.unit) / b.unit * 100;
+      if (Math.abs(p) >= 1) v = `<span class="tag">${p > 0 ? 'Subió' : 'Bajó'} ${Math.abs(Math.round(p))}% vs compra anterior</span>`;
+    }
+    return `<div class="card"><div class="avatar">${icon('money')}</div><div class="info"><b>${esc(a.producto)}</b>
+      <span>Último precio: ${fmtMoney(a.unit)} por unidad · ${fmtDate(a.fecha)}</span>${v}</div></div>`;
+  };
+  return `<div class="ag-bar"><div class="ag-nav">
+      <button class="sq" data-act="cm-prev" aria-label="Mes anterior">${icon('left')}</button>
+      <button class="ghost sm" data-act="cm-now">Este mes</button>
+      <button class="sq" data-act="cm-next" aria-label="Mes siguiente">${icon('right')}</button></div>
+      <h2 class="ag-title">${label}</h2></div>
+    <div class="stats">
+      <div class="stat"><small>Gastado en el mes</small><b>${fmtMoney(total)}</b></div>
+      <div class="stat"><small>Compras registradas</small><b>${mes.length}</b></div>
+    </div>
+    <h2 class="sec">Compras del mes</h2>
+    ${mes.length ? `<div class="grid">${mes.map(card).join('')}</div>` : '<p class="empty">No hay compras este mes.<br>Tocá + para registrar una.</p>'}
+    ${prods.length ? `<h2 class="sec">Precios por producto</h2><div class="grid">${prods.map(precio).join('')}</div>` : ''}`;
 }
 
 /* ── Servicios ── */
@@ -503,6 +552,31 @@ function servicioForm(s = {}) {
   });
 }
 
+function compraForm(c = {}) {
+  const prods = [...new Set(S.compras.map(x => x.producto))];
+  const provs = [...new Set(S.compras.map(x => x.proveedor).filter(Boolean))];
+  openForm(c.id ? 'Editar compra' : 'Nueva compra', `
+    <label>Fecha<input name="fecha" type="date" required value="${c.fecha || todayStr()}"></label>
+    <label>Producto<input name="producto" list="prods" required value="${esc(c.producto)}" placeholder="Ej: Crema hidratante 250 ml"></label>
+    <datalist id="prods">${prods.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <div class="two">
+      <label>Cantidad<input name="cantidad" type="number" min="0" step="any" required value="${c.cantidad || 1}"></label>
+      <label>Precio por unidad<input name="unit" type="number" min="0" step="any" inputmode="decimal" required value="${esc(c.unit)}"></label>
+    </div>
+    <p class="note" id="ctot">Total: ${fmtMoney(c.total)}</p>
+    <label>Proveedor (opcional)<input name="proveedor" list="provs" value="${esc(c.proveedor)}"></label>
+    <datalist id="provs">${provs.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <label>Notas<textarea name="notas">${esc(c.notas)}</textarea></label>`,
+  f => {
+    const cantidad = Number(f.get('cantidad')) || 0, unit = Number(f.get('unit')) || 0;
+    const d = { fecha: f.get('fecha'), producto: f.get('producto').trim(), cantidad, unit, total: Math.round(cantidad * unit * 100) / 100, proveedor: f.get('proveedor').trim(), notas: f.get('notas').trim() };
+    if (c.id) Object.assign(S.compras.find(x => x.id === c.id), d);
+    else S.compras.push({ id: uid(), ...d });
+    view.cm = d.fecha.slice(0, 7);
+    save(); render();
+  });
+}
+
 function avisoForm() {
   if (!S.clients.length) { toast('Primero cargá una clienta'); return; }
   openForm('Nuevo aviso', `
@@ -619,6 +693,15 @@ function downloadIcs(t) {
 /* ───────── Eventos ───────── */
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { view.q = e.target.value; listHTML(); return; }
+  const fm = e.target.closest('#f');
+  if (fm && fm.elements.unit && fm.elements.cantidad) {
+    if (e.target.name === 'producto') {
+      const last = S.compras.filter(x => x.producto.toLowerCase() === e.target.value.trim().toLowerCase()).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+      if (last && !fm.elements.unit.value) fm.elements.unit.value = last.unit;
+    }
+    const t = $('#ctot');
+    if (t) t.textContent = 'Total: ' + fmtMoney((Number(fm.elements.cantidad.value) || 0) * (Number(fm.elements.unit.value) || 0));
+  }
   if (e.target.name === 'tratamiento' && e.target.form?.elements.precio && e.target.closest('#f') && e.target.getAttribute('list') === 'trats') {
     const s = S.servicios.find(x => x.nombre.toLowerCase() === e.target.value.trim().toLowerCase());
     const p = e.target.form.elements.precio;
@@ -643,6 +726,7 @@ document.addEventListener('change', e => {
       if (!confirm('Esto reemplaza los datos actuales de este dispositivo. ¿Continuar?')) return;
       S = Object.assign(empty(), d);
       if (!Array.isArray(S.servicios)) S.servicios = seed();
+      if (!Array.isArray(S.compras)) S.compras = [];
       save(); render(); dlg.close(); toast('Datos importados');
     } catch { toast('Archivo no válido'); }
   };
@@ -665,6 +749,7 @@ document.addEventListener('click', async e => {
     if (view.tab === 'clientas') return clientForm();
     if (view.tab === 'avisos') return avisoForm();
     if (view.tab === 'servicios') return servicioForm();
+    if (view.tab === 'compras') return compraForm();
     return turnoForm({}, { fecha: view.tab === 'agenda' ? view.ag.date : todayStr() });
   }
   const b = e.target.closest('[data-act]');
@@ -718,6 +803,15 @@ document.addEventListener('click', async e => {
       const a = S.avisos.find(x => x.id === id);
       return turnoForm({}, { clientId: a.clientId, fecha: a.fecha < todayStr() ? todayStr() : a.fecha, avisoId: a.id, tratamiento: a.nota });
     }
+    case 'edit-compra': return compraForm(S.compras.find(x => x.id === id));
+    case 'del-compra':
+      if (confirm('¿Eliminar esta compra?')) { S.compras = S.compras.filter(x => x.id !== id); save(); render(); }
+      return;
+    case 'cm-prev': case 'cm-next': {
+      const d = parse(view.cm + '-01'); d.setMonth(d.getMonth() + (act === 'cm-next' ? 1 : -1));
+      view.cm = toStr(d).slice(0, 7); return render();
+    }
+    case 'cm-now': view.cm = todayStr().slice(0, 7); return render();
     case 'edit-svc': return servicioForm(svcById(id));
     case 'del-svc':
       if (confirm('¿Eliminar este servicio? Los turnos ya cargados no se pierden.')) { S.servicios = S.servicios.filter(s => s.id !== id); save(); render(); }
