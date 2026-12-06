@@ -93,7 +93,7 @@ h2.sec:first-child{margin-top:4px}
 /* ───── Hoy ───── */
 .hero{margin:6px 0 18px}
 .hero h2{font-size:36px;line-height:1.05}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:6px}
 .stat{background:var(--card);border:1px solid rgba(138,90,60,.16);border-radius:14px;padding:14px 12px;box-shadow:var(--shadow);text-align:center}
 .stat small{display:block;font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
 .stat b{display:block;font-family:var(--serif);font-weight:500;font-size:32px;color:var(--bronze);line-height:1.15;margin-top:4px}
@@ -185,6 +185,7 @@ dialog h3{font-size:28px;margin-bottom:14px}
 
 /* móvil: calendario compacto */
 @media (max-width:799px){
+  .tabs button{letter-spacing:.4px;font-size:9.5px}
   .chip em{display:none}
   .chip{display:inline-flex;margin-right:2px}
   .mc{min-height:56px}
