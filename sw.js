@@ -1,5 +1,6 @@
-const CACHE = 'cn-estetica-v4';
-const ASSETS = ['./', 'index.html', 'styles.css?v=4', 'app.js?v=4', 'manifest.json', 'icon.svg'];
+const CACHE = 'cn-estetica-v5';
+const ASSETS = ['./', 'index.html', 'styles.css?v=5', 'app.js?v=5', 'manifest.json',
+  'logo-full.jpg', 'logo-side.jpg', 'logo-mark.jpg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
