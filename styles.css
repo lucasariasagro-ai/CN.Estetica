@@ -25,7 +25,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stro
 /* ───── Encabezado / marca ───── */
 .top{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(228,211,196,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:12px;color:var(--bronze)}
-.mark{width:42px;height:42px;flex:none}
+.mark{width:44px;height:44px;flex:none;border-radius:12px;object-fit:cover;box-shadow:0 0 0 1px rgba(138,90,60,.35),0 6px 14px -8px rgba(74,50,38,.6)}
+.plaque{display:none}
 .bt h1{font-size:20px;letter-spacing:3px;text-transform:uppercase;line-height:1;color:var(--brown)}
 .bt small{display:block;margin-top:3px;font-size:9.5px;letter-spacing:3px;text-transform:uppercase;color:var(--bronze)}
 .icon{background:none;border:0;color:var(--bronze);padding:6px;display:grid;place-items:center}
@@ -197,14 +198,13 @@ dialog h3{font-size:28px;margin-bottom:14px}
 /* ───── Computadora: panel lateral izquierdo ───── */
 @media (min-width:800px){
   body{padding-bottom:40px}
-  .top{position:fixed;top:0;left:0;width:260px;height:196px;z-index:16;flex-direction:column;justify-content:center;padding:24px 20px 18px;background:var(--bg2);backdrop-filter:none;border-bottom:0}
-  .brand{flex-direction:column;gap:12px;text-align:center}
-  .mark{width:62px;height:62px}
-  .bt h1{font-size:22px}
-  .bt small{font-size:10px}
+  .top{position:fixed;top:0;left:0;width:260px;height:246px;z-index:16;flex-direction:column;justify-content:center;padding:22px 20px 18px;background:var(--bg2);backdrop-filter:none;border-bottom:0}
+  .brand{display:block}
+  .mark,.bt{display:none}
+  .plaque{display:block;width:218px;height:auto;border-radius:16px;box-shadow:0 0 0 1px rgba(138,90,60,.28),0 0 0 6px rgba(248,242,236,.55),0 16px 30px -16px rgba(74,50,38,.65)}
   .top::after{content:'';position:absolute;left:34px;right:34px;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
   #btnSettings{position:fixed;left:18px;bottom:16px;z-index:17}
-  .tabs{top:196px;bottom:0;left:0;right:auto;width:260px;flex-direction:column;justify-content:flex-start;background:var(--bg2);backdrop-filter:none;border-top:0;border-right:1px solid var(--line);padding:22px 0 0}
+  .tabs{top:246px;bottom:0;left:0;right:auto;width:260px;flex-direction:column;justify-content:flex-start;background:var(--bg2);backdrop-filter:none;border-top:0;border-right:1px solid var(--line);padding:22px 0 0}
   .tabs button{flex:none;flex-direction:row;align-items:center;gap:14px;text-align:left;padding:15px 30px;font-family:var(--serif);font-size:20px;letter-spacing:2.5px;font-weight:500}
   .tabs button svg.i{width:21px;height:21px}
   .tabs button:hover{background:rgba(228,211,196,.6)}
@@ -220,3 +220,75 @@ dialog h3{font-size:28px;margin-bottom:14px}
   .mc{min-height:104px;padding:6px 8px}
   .tg-col{background-size:100% 60px}
 }
+
+/* ═════════ Acabado premium ═════════ */
+:root{
+  --metal:linear-gradient(135deg,#d7b48f 0%,#b78a67 38%,#8a5a3c 70%,#a8764f 100%);
+  --metal-text:linear-gradient(180deg,#b9895f 0%,#8a5a3c 55%,#6a4129 100%);
+}
+
+/* papel con grano sutil, como el fondo del logo */
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .32  0 0 0 0 .22  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+
+/* pantalla de bienvenida con el logo */
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#bdab9b;transition:opacity .7s ease,visibility .7s}
+#splash img{width:min(78vw,420px);height:auto;border-radius:22px;box-shadow:0 30px 70px -25px rgba(74,50,38,.6);animation:splashIn 1s cubic-bezier(.2,.7,.2,1) both}
+#splash.out{opacity:0;visibility:hidden}
+@keyframes splashIn{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}
+
+/* títulos con ornamento dorado */
+h2.sec{font-weight:500}
+h2.sec::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--metal);flex:none;box-shadow:0 0 0 3px rgba(201,162,126,.28)}
+h2.sec::after{background:linear-gradient(90deg,var(--gold),transparent)}
+.empty::before{content:'';display:block;width:64px;height:1px;margin:0 auto 14px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.empty::after{content:'';display:block;width:5px;height:5px;margin:14px auto 0;border-radius:50%;background:var(--gold)}
+
+/* bienvenida */
+.hero{position:relative;padding-bottom:18px;margin-bottom:20px}
+.hero::after{content:'';position:absolute;left:0;bottom:0;width:100%;height:1px;background:linear-gradient(90deg,var(--gold),transparent 75%)}
+.hero h2{font-style:italic;font-weight:500;letter-spacing:.5px}
+.eyebrow{display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:'';width:28px;height:1px;background:var(--gold)}
+
+/* acabado metálico */
+.primary{background:var(--metal);text-shadow:0 1px 0 rgba(74,50,38,.4);box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 10px 18px -10px rgba(74,50,38,.8);border-color:#8a5a3c}
+.fab{background:var(--metal);box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 14px 26px -8px rgba(74,50,38,.7),0 0 0 5px rgba(248,242,236,.45)}
+.avatar{background:var(--metal);box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 12px -6px rgba(74,50,38,.7);text-shadow:0 1px 0 rgba(74,50,38,.35)}
+.stat b{background:var(--metal-text);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.when b{background:var(--metal-text);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.stat{position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;left:18%;right:18%;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+
+/* tarjetas: filo de luz y relieve al pasar */
+.card,.stat,.tg,.mg,.info-box{background-image:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 40%)}
+.card.click:hover{box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 16px 26px -16px rgba(74,50,38,.6)}
+
+/* diálogos */
+dialog{background:linear-gradient(180deg,#f3e9df,var(--bg2));border:1px solid rgba(201,162,126,.5);position:relative}
+dialog h3{display:flex;align-items:center;gap:12px}
+dialog h3::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+dialog[open]{animation:dlgIn .28s cubic-bezier(.2,.7,.2,1)}
+@keyframes dlgIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+
+/* navegación */
+.tabs button.on{box-shadow:inset 0 2px 0 var(--gold)}
+@media (min-width:800px){
+  .tabs button.on{box-shadow:inset 4px 0 0 var(--bronze);background:linear-gradient(90deg,rgba(248,242,236,.9),rgba(228,211,196,0))}
+  .tabs button{border-radius:0 999px 999px 0;margin-right:14px}
+  .tabs button:hover{background:rgba(248,242,236,.55)}
+}
+
+/* ficha */
+.ficha-head .avatar{width:74px;height:74px;font-size:38px;box-shadow:0 0 0 4px rgba(248,242,236,.7),0 0 0 5px var(--gold),0 14px 24px -12px rgba(74,50,38,.7)}
+.ficha-head h2{font-style:italic;font-size:36px}
+.hist::before{background:var(--metal)}
+
+/* agenda */
+.ev{backdrop-filter:blur(2px)}
+.tg-dh.today b,.mc.today .mn,.seg button.on{background:var(--metal)}
+
+::selection{background:rgba(183,138,103,.35)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash{display:none}}
+.ag-title{text-transform:none}
+.ag-title::first-letter{text-transform:uppercase}
