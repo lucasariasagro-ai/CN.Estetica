@@ -643,9 +643,9 @@ async function notify(title, body, tag) {
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
       const r = await navigator.serviceWorker?.getRegistration();
-      if (r) { r.showNotification(title, { body, tag, icon: 'icon.svg', badge: 'icon.svg', vibrate: [200, 100, 200] }); return; }
+      if (r) { r.showNotification(title, { body, tag, icon: 'icon-192.png', badge: 'icon-192.png', vibrate: [200, 100, 200] }); return; }
     } catch {}
-    try { new Notification(title, { body, tag, icon: 'icon.svg' }); } catch {}
+    try { new Notification(title, { body, tag, icon: 'icon-192.png' }); } catch {}
   }
 }
 
