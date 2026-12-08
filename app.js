@@ -89,12 +89,27 @@ function waUrl(tel, msg) {
   return 'https://wa.me/' + d + '?text=' + encodeURIComponent(msg);
 }
 
+/* ───────── Tema ───────── */
+const mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+function themePref() { try { return localStorage.getItem('cn-theme') || 'auto'; } catch { return 'auto'; } }
+function applyTheme() {
+  const p = themePref();
+  const dark = p === 'dark' || (p === 'auto' && mqDark && mqDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const m = document.querySelector('meta[name=theme-color]');
+  if (m) m.content = dark ? '#241a15' : '#8a5a3c';
+}
+function setTheme(p) { try { localStorage.setItem('cn-theme', p); } catch {} applyTheme(); }
+if (mqDark && mqDark.addEventListener) mqDark.addEventListener('change', applyTheme);
+applyTheme();
+
 /* ───────── Estado de vista ───────── */
 const TABS = [['hoy', 'Hoy', 'today'], ['agenda', 'Agenda', 'calendar'], ['clientas', 'Clientas', 'users'], ['avisos', 'Avisos', 'bell'], ['compras', 'Compras', 'box'], ['servicios', 'Servicios', 'leaf']];
 let view = { tab: 'hoy', fichaId: null, q: '', cm: todayStr().slice(0, 7), ag: { mode: window.innerWidth >= 800 ? 'semana' : 'dia', date: todayStr() } };
 function go(v) { view = { ...view, ...v }; render(); window.scrollTo(0, 0); }
 
 /* ───────── Render ───────── */
+let lastTab = '';
 function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === view.tab));
   $('#fab').style.display = (view.tab === 'clientas' && view.fichaId) ? 'none' : '';
@@ -108,6 +123,8 @@ function render() {
   } else if (view.tab === 'avisos') v.innerHTML = avisosHTML();
   else if (view.tab === 'compras') v.innerHTML = comprasHTML();
   else v.innerHTML = serviciosHTML();
+  if (view.tab === 'hoy' && lastTab !== 'hoy') countUp();
+  lastTab = view.tab;
   document.querySelector('main').style.maxWidth = (view.tab === 'agenda' || view.tab === 'hoy') ? '1180px' : '';
   const due = S.avisos.filter(a => a.estado === 'pendiente' && a.fecha <= todayStr()).length;
   const b = $('#badge');
@@ -115,6 +132,70 @@ function render() {
 }
 
 /* ── Hoy ── */
+function countUp() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.stat b').forEach(el => {
+    const txt = el.textContent, n = parseInt(txt.replace(/\D/g, ''), 10);
+    if (!n) return;
+    const pre = txt.startsWith('$') ? '$' : '', t0 = performance.now(), D = 800;
+    const tick = now => {
+      const k = Math.min(1, (now - t0) / D), v = Math.round(n * (1 - Math.pow(1 - k, 3)));
+      el.textContent = pre + v.toLocaleString('es-AR');
+      if (k < 1 && el.isConnected) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+function proximoHTML() {
+  const now = Date.now();
+  const t = S.turnos.filter(x => x.estado === 'pendiente' && new Date(`${x.fecha}T${x.hora}`).getTime() + dur(x) * 60000 > now)
+    .sort(byTime)[0];
+  if (!t) return '';
+  const start = new Date(`${t.fecha}T${t.hora}`).getTime();
+  const m = Math.round((start - now) / 60000);
+  let when;
+  if (m <= 0) when = 'En curso ahora';
+  else if (m < 60) when = `Empieza en ${m} min`;
+  else if (m < 1440) when = `Empieza en ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+  else when = t.fecha === addDays(todayStr(), 1) ? 'Mañana' : fmtDate(t.fecha);
+  return `<div class="next" data-act="turno-open" data-id="${t.id}" style="--c:${colorOf(t)}">
+    <div class="next-l"><p class="eyebrow">Próximo turno</p>
+      <h3>${esc(cname(t.clientId))}</h3>
+      <p>${esc(t.tratamiento || 'Turno')} · ${dur(t)} min</p></div>
+    <div class="next-r"><b>${esc(t.hora)}</b><small>${esc(when)}</small></div>
+  </div>`;
+}
+
+function chartHTML() {
+  const months = [];
+  const base = parse(todayStr().slice(0, 7) + '-01');
+  for (let i = 5; i >= 0; i--) { const d = new Date(base.getFullYear(), base.getMonth() - i, 1); months.push(toStr(d).slice(0, 7)); }
+  const trats = S.clients.flatMap(c => c.tratamientos || []);
+  const rows = months.map(ym => ({
+    ym,
+    ing: trats.filter(t => t.fecha.startsWith(ym)).reduce((s, t) => s + (Number(t.precio) || 0), 0),
+    gas: S.compras.filter(c => c.fecha.startsWith(ym)).reduce((s, c) => s + (Number(c.total) || 0), 0)
+  }));
+  const max = Math.max(...rows.map(r => Math.max(r.ing, r.gas)), 1);
+  if (rows.every(r => !r.ing && !r.gas)) return '';
+  const cur = rows[5];
+  return `<h2 class="sec">Últimos 6 meses</h2>
+  <div class="chart-card">
+    <div class="chart-top">
+      <div><small>Ganancia del mes</small><b>${fmtMoney(cur.ing - cur.gas)}</b></div>
+      <div class="legend"><span><i class="l-ing"></i>Ingresos</span><span><i class="l-gas"></i>Compras</span></div>
+    </div>
+    <div class="chart">${rows.map(r => `
+      <div class="col">
+        <div class="bars">
+          <div class="bar ing" style="height:${Math.max(r.ing / max * 100, r.ing ? 3 : 0)}%" title="Ingresos: ${fmtMoney(r.ing)}"></div>
+          <div class="bar gas" style="height:${Math.max(r.gas / max * 100, r.gas ? 3 : 0)}%" title="Compras: ${fmtMoney(r.gas)}"></div>
+        </div>
+        <span>${parse(r.ym + '-01').toLocaleDateString('es-AR', { month: 'short' }).replace('.', '')}</span>
+      </div>`).join('')}</div>
+  </div>`;
+}
 function turnoCard(t, showDate) {
   const pend = t.estado === 'pendiente';
   return `
@@ -156,6 +237,7 @@ function hoyHTML() {
     <div class="stat"><small>Clientas nuevas</small><b>${nuevas}</b></div>
     <div class="stat"><small>Compras del mes</small><b>${fmtMoney(gastos)}</b></div>
   </div>
+  ${proximoHTML()}
   <div class="cols">
     <div>
       <h2 class="sec">Turnos de hoy</h2>
@@ -171,7 +253,8 @@ function hoyHTML() {
           <div class="info"><b>${esc(c.nombre)}</b><span>${i === 0 ? 'Hoy' : fmtDate(d)}</span></div>
         </div>`).join('')}` : ''}
     </div>
-  </div>`;
+  </div>
+  ${chartHTML()}`;
 }
 
 /* ── Clientas ── */
@@ -180,9 +263,13 @@ function listHTML() {
   const l = S.clients
     .filter(c => !q || (c.nombre + ' ' + (c.tel || '')).toLowerCase().includes(q))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  let letter = '';
   $('#list').innerHTML = l.length ? l.map(c => {
     const last = (c.tratamientos || []).map(t => t.fecha).sort().pop();
-    return `<div class="card click" data-act="open-ficha" data-id="${c.id}">
+    const L = (c.nombre[0] || '?').toUpperCase();
+    const head = (!q && L !== letter) ? `<h3 class="letter">${esc(L)}</h3>` : '';
+    letter = L;
+    return `${head}<div class="card click" data-act="open-ficha" data-id="${c.id}">
       <div class="avatar">${esc((c.nombre[0] || '?').toUpperCase())}</div>
       <div class="info"><b>${esc(c.nombre)}</b><span>${last ? 'Última visita: ' + fmtDate(last) : 'Sin tratamientos aún'}</span></div>
     </div>`;
@@ -619,7 +706,10 @@ function turnoDetail(id) {
 function settingsForm() {
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   const txt = { granted: 'Activadas', denied: 'Bloqueadas (activalas desde los ajustes del navegador)', default: 'Todavía no activadas', unsupported: 'Este navegador no las soporta' }[perm];
+  const th = themePref();
   dlg.innerHTML = `<h3>Ajustes</h3>
+    <p><b>Apariencia</b></p>
+    <div class="seg" style="margin:4px 0 16px">${[['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Automático']].map(([k, l]) => `<button data-act="theme" data-id="${k}" class="${th === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <p><b>Notificaciones:</b> ${txt}</p>
     <div class="row left">
       <button class="primary" data-act="notif-on">Activar</button>
@@ -816,6 +906,7 @@ document.addEventListener('click', async e => {
     case 'del-svc':
       if (confirm('¿Eliminar este servicio? Los turnos ya cargados no se pierden.')) { S.servicios = S.servicios.filter(s => s.id !== id); save(); render(); }
       return;
+    case 'theme': setTheme(id); return settingsForm();
     case 'notif-on':
       if (!('Notification' in window)) return toast('Este navegador no soporta notificaciones');
       await Notification.requestPermission(); return settingsForm();
