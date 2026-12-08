@@ -1,5 +1,5 @@
-const CACHE = 'cn-estetica-v6';
-const ASSETS = ['./', 'index.html', 'styles.css?v=6', 'app.js?v=6', 'manifest.json',
+const CACHE = 'cn-estetica-v7';
+const ASSETS = ['./', 'index.html', 'styles.css?v=7', 'app.js?v=7', 'manifest.json',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
